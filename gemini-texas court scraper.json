@@ -1,0 +1,612 @@
+{
+  "name": "Court Case AI Document Analyzer (Montgomery County) - Corrected Layout",
+  "nodes": [
+    {
+      "parameters": {
+        "start_date": "11/01/2025",
+        "end_date": "11/19/2025",
+        "case_status": "1",
+        "options": {}
+      },
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.triggerManual",
+      "typeVersion": 1,
+      "jsonParameters": true,
+      "position": [
+        250,
+        50
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://odyssey.mctx.org/County/default.aspx",
+        "options": {
+          "cookieJar": true
+        }
+      },
+      "name": "Load Homepage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        250,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://odyssey.mctx.org/County/PublicAccess/Search.aspx",
+        "options": {
+          "cookieJar": true
+        }
+      },
+      "name": "Go to Search Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        250,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://odyssey.mctx.org/County/PublicAccess/Search.aspx",
+        "method": "POST",
+        "sendBody": true,
+        "bodyType": "formUrlencoded",
+        "options": {
+          "cookieJar": true
+        },
+        "formData": {
+          "data": [
+            {
+              "name": "SearchBy",
+              "value": "6"
+            },
+            {
+              "name": "DateFiledOnAfter",
+              "value": "={{$node[\"Manual Trigger\"].json[\"start_date\"]}}"
+            },
+            {
+              "name": "DateFiledOnBefore",
+              "value": "={{$node[\"Manual Trigger\"].json[\"end_date\"]}}"
+            },
+            {
+              "name": "CaseStatusType",
+              "value": "={{$node[\"Manual Trigger\"].json[\"case_status\"]}}"
+            },
+            {
+              "name": "Submit",
+              "value": "Search"
+            }
+          ]
+        }
+      },
+      "name": "Submit Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        250,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const html = $input.first().json.data;\nconst BASE_URL = 'https://odyssey.mctx.org/County/PublicAccess/';\nconst results = [];\n\n// Regex to capture the link (1), Case Number (2), and Case Type (3)\nconst tableRowsRegex = /<tr[^>]*>\\s*<td[^>]*><a\\s+href=\"([^\"?]+\\?CaseID=[^\"?]+)\">(\\d{2}-\\d{5}-[A-Z])<\\/a><\\/td>[\\s\\S]*?<td[^>]*>(Probate.*?|Probate of Will[^<]*?)<\\/td>[\\s\\S]*?<\\/tr>/gi;\nlet match;\n\nwhile ((match = tableRowsRegex.exec(html)) !== null) {\n    const caseUrlPart = match[1];\n    const caseNumber = match[2];\n    const caseType = match[3].trim();\n    \n    if (caseType.includes('Probate')) {\n        results.push({\n            caseNumber: caseNumber,\n            caseType: caseType,\n            url: BASE_URL + caseUrlPart.replace(/&amp;/g, '&')\n        });\n    }\n}\nreturn results;"
+      },
+      "name": "Parse Case Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        250,
+        450
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "mode": "splitInBatches"
+      },
+      "name": "Process Each Case",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        250,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"url\"]}}",
+        "options": {
+          "cookieJar": true
+        }
+      },
+      "name": "Load Case Detail Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        450,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const html = $input.first().json.data;\nconst output = {};\nconst caseData = $input.first().json;\n\n// 1. Extract Case Number\nconst caseNumberMatch = html.match(/Case No\\.\\s*:\\s*(\\d{2}-\\d{5}-[A-Z])/i);\noutput.caseNumber = caseNumberMatch ? caseNumberMatch[1] : caseData.caseNumber;\n\n// 2. Extract Parties\nconst parties = [];\n// Regex to match header row (Type 1), Name (2), and address from next row (3)\nconst partyRegex = /<th class=\"ssTableHeader\"[^>]*id=\"PIr\\d+c0\"[^>]*>([^<]+)<\\/th>\\s*<th[^>]*>([^<]+)<\\/th>[\\s\\S]*?<tr[^>]*>\\s*<td[^>]*headers=\"PIr\\d+c\\d+\">([^<]+)<\\/td>/gi;\nlet partyMatch;\n\noutput.deceasedName = null;\noutput.executorName = null;\noutput.executorAddress = null;\n\nwhile ((partyMatch = partyRegex.exec(html)) !== null) {\n    const type = partyMatch[1].trim();\n    const name = partyMatch[2].trim();\n    const address = partyMatch[3].trim();\n    \n    parties.push({ type, name, address });\n    \n    if (type.includes('Decedent')) {\n        output.deceasedName = name;\n    } else if (type.includes('Executor') || type.includes('Applicant') || type.includes('Personal Representative')) {\n        output.executorName = name;\n        output.executorAddress = address;\n    }\n}\noutput.parties = parties;\n\n// 3. Extract Documents\nconst documents = [];\nconst BASE_DOC_URL = 'https://odyssey.mctx.org/County/';\nconst docRegex = /<a\\s+href=\"(CPR\\.aspx\\?EventID=[^\\"]+)\"[^>]*>([^<]+)<\\/a>/gi;\nlet docMatch;\n\nwhile ((docMatch = docRegex.exec(html)) !== null) {\n    const href = docMatch[1].replace(/&amp;/g, '&');\n    const name = docMatch[2].trim();\n    \n    if (name) {\n        documents.push({ name, href, fullUrl: BASE_DOC_URL + href });\n    }\n}\noutput.documents = documents;\n\nreturn output;"
+      },
+      "name": "Extract Case Details and Documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        650,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gemini-2.5-pro",
+        "operation": "textCompletion",
+        "temperature": 0.0,
+        "prompt": "You are analyzing a list of court documents. Return ONLY a JSON array of document names that match these keywords:\n\nKeywords: will, testament, letters of administration, letters testamentary, death certificate, petition, application for letters, heirship, inventory, appraisal\n\nDocument list:\n{{JSON.stringify($json[\"documents\"].map(d => d.name))}}\n\nInstructions:\n- Match documents even with slight name variations\n- Include documents that clearly relate to wills, estates, administration, or probate\n- Exclude routine filings, notices, and certificates of service\n- Return format: [\"Document Name 1\", \"Document Name 2\"]",
+        "outputParsing": "json",
+        "options": {}
+      },
+      "name": "AI Filter Documents (Gemini)",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        850,
+        550
+      ],
+      "credentials": {
+        "openAiApi": "={{'openAiApi'}}"
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "mode": "splitInBatches",
+        "options": {
+          "doNotHandleSplitBatches": true
+        }
+      },
+      "name": "Process Each Document",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "values": [
+          {
+            "name": "documentUrl",
+            "value": "={{$node[\"Extract Case Details and Documents\"].json[\"documents\"].find(doc => doc.name === $json).fullUrl}}"
+          },
+          {
+            "name": "documentName",
+            "value": "={{$json}}"
+          }
+        ],
+        "options": {}
+      },
+      "name": "Prepare Document URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"documentUrl\"]}}",
+        "responseFormat": "file",
+        "options": {
+          "cookieJar": true
+        }
+      },
+      "name": "Download PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        1450,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "fileKey": "data",
+        "operation": "extractPdf",
+        "options": {}
+      },
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1650,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gemini-2.5-pro",
+        "operation": "textCompletion",
+        "temperature": 0.0,
+        "prompt": "Extract structured information from this legal document text and return ONLY valid JSON.\n\nDocument text:\n{{$json[\"data\"]}}\n\nExtract these fields (use null if not found):\n{\n  \"property_address\": \"full property address if mentioned\",\n  \"legal_description\": \"legal description of property (lot, block, subdivision)\",\n  \"asset_values\": \"any monetary values, inventory, or appraisals mentioned\",\n  \"heir_names\": [\"list of heirs or beneficiaries\"],\n  \"important_dates\": [\"dates mentioned with context\"],\n  \"executor_details\": \"any executor or personal representative information\",\n  \"real_estate_details\": \"any real estate or property information\"\n}\n\nReturn only the JSON object, no other text.",
+        "outputParsing": "json",
+        "options": {}
+      },
+      "name": "AI Extract PDF Data (Gemini)",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        1850,
+        550
+      ],
+      "credentials": {
+        "openAiApi": "={{'openAiApi'}}"
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const caseDetails = $node[\"Extract Case Details and Documents\"].json[0];\nconst pdfData = $input.first().json;\nconst documentData = $node[\"Prepare Document URL\"].json[0];\n\n// Create a unique object for this document's analysis\nreturn [{\n    caseNumber: caseDetails.caseNumber,\n    deceasedName: caseDetails.deceasedName,\n    executorName: caseDetails.executorName,\n    executorAddress: caseDetails.executorAddress,\n    documentName: documentData.documentName,\n    parties: caseDetails.parties,\n    ...pdfData,\n    scrapedTimestamp: new Date().toISOString()\n}];"
+      },
+      "name": "Merge All Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        2050,
+        550
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Complete Document Loop",
+      "type": "n8n-nodes-base.loopOverItems",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        650
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "field": "pdfAnalysis",
+        "aggregateValues": true,
+        "aggregationType": "array",
+        "aggregationValues": [
+          {
+            "field": "property_address",
+            "aggregateValues": true,
+            "aggregationType": "string",
+            "aggregationMode": "merge",
+            "mergeSeparator": "; "
+          },
+          {
+            "field": "legal_description",
+            "aggregateValues": true,
+            "aggregationType": "string",
+            "aggregationMode": "merge",
+            "mergeSeparator": "; "
+          },
+          {
+            "field": "asset_values",
+            "aggregateValues": true,
+            "aggregationType": "string",
+            "aggregationMode": "merge",
+            "mergeSeparator": "; "
+          },
+          {
+            "field": "heir_names",
+            "aggregateValues": true,
+            "aggregationType": "array",
+            "aggregationMode": "flatten"
+          },
+          {
+            "field": "important_dates",
+            "aggregateValues": true,
+            "aggregationType": "array",
+            "aggregationMode": "flatten"
+          },
+          {
+            "field": "documentName",
+            "aggregateValues": true,
+            "aggregationType": "array",
+            "aggregationMode": "merge"
+          },
+          {
+            "field": "documentCount",
+            "aggregateValues": true,
+            "aggregationType": "count"
+          },
+          {
+            "field": "caseNumber",
+            "aggregateValues": false
+          },
+          {
+            "field": "deceasedName",
+            "aggregateValues": false
+          },
+          {
+            "field": "executorName",
+            "aggregateValues": false
+          },
+          {
+            "field": "executorAddress",
+            "aggregateValues": false
+          }
+        ]
+      },
+      "name": "Aggregate Document Data",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        850,
+        750
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Complete Case Loop",
+      "type": "n8n-nodes-base.loopOverItems",
+      "typeVersion": 1,
+      "position": [
+        250,
+        750
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "",
+        "options": {
+          "headerRow": true
+        },
+        "dataToSend": {
+          "columnNames": {
+            "names": [
+              {
+                "new": "Case Number",
+                "old": "caseNumber"
+              },
+              {
+                "new": "Deceased Name",
+                "old": "deceasedName"
+              },
+              {
+                "new": "Executor Name",
+                "old": "executorName"
+              },
+              {
+                "new": "Executor Address",
+                "old": "executorAddress"
+              },
+              {
+                "new": "Property Address",
+                "old": "property_address"
+              },
+              {
+                "new": "Legal Description",
+                "old": "legal_description"
+              },
+              {
+                "new": "Asset Values",
+                "old": "asset_values"
+              },
+              {
+                "new": "Heirs (List)",
+                "old": "heir_names"
+              },
+              {
+                "new": "Important Dates (List)",
+                "old": "important_dates"
+              },
+              {
+                "new": "Document Count",
+                "old": "documentCount"
+              },
+              {
+                "new": "Scraped Timestamp",
+                "old": "scrapedTimestamp"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Export to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "position": [
+        250,
+        850
+      ],
+      "credentials": {
+        "googleSheetsOAuth2": "={{'googleSheetsOAuth2'}}"
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "",
+        "options": {
+          "headerRow": true
+        },
+        "dataToSend": {
+          "columnNames": {
+            "names": [
+              {
+                "new": "Timestamp",
+                "value": "={{new Date().toISOString()}}"
+              },
+              {
+                "new": "Case Number",
+                "value": "={{$json.caseNumber || $json.data || \"N/A\"}}"
+              },
+              {
+                "new": "Failed URL",
+                "value": "={{$json.url || $json.documentUrl || \"N/A\"}}"
+              },
+              {
+                "new": "Error Message",
+                "value": "={{$error.message}}"
+              },
+              {
+                "new": "Node Name",
+                "value": "={{$error.context.name}}"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Log Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "position": [
+        650,
+        350
+      ],
+      "credentials": {
+        "googleSheetsOAuth2": "={{'googleSheetsOAuth2'}}"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "Manual Trigger",
+      "to": "Load Homepage",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Load Homepage",
+      "to": "Go to Search Page",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Go to Search Page",
+      "to": "Submit Search",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Submit Search",
+      "to": "Parse Case Numbers",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Parse Case Numbers",
+      "to": "Process Each Case",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Process Each Case",
+      "to": "Load Case Detail Page",
+      "fromHandle": "out",
+      "toHandle": "main"
+    },
+    {
+      "from": "Load Case Detail Page",
+      "to": "Extract Case Details and Documents",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Extract Case Details and Documents",
+      "to": "AI Filter Documents (Gemini)",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "AI Filter Documents (Gemini)",
+      "to": "Process Each Document",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Process Each Document",
+      "to": "Prepare Document URL",
+      "fromHandle": "out",
+      "toHandle": "main"
+    },
+    {
+      "from": "Prepare Document URL",
+      "to": "Download PDF",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Download PDF",
+      "to": "Extract PDF Text",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Extract PDF Text",
+      "to": "AI Extract PDF Data (Gemini)",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "AI Extract PDF Data (Gemini)",
+      "to": "Merge All Data",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Merge All Data",
+      "to": "Complete Document Loop",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Complete Document Loop",
+      "to": "Aggregate Document Data",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Aggregate Document Data",
+      "to": "Complete Case Loop",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Complete Case Loop",
+      "to": "Export to Google Sheets",
+      "fromHandle": "main",
+      "toHandle": "main"
+    },
+    {
+      "from": "Submit Search",
+      "to": "Log Error",
+      "fromHandle": "error",
+      "toHandle": "main"
+    },
+    {
+      "from": "Load Case Detail Page",
+      "to": "Log Error",
+      "fromHandle": "error",
+      "toHandle": "main"
+    },
+    {
+      "from": "Download PDF",
+      "to": "Log Error",
+      "fromHandle": "error",
+      "toHandle": "main"
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "b1c3d4e5-f67g-89h0-i1j2-k3l4m5n6o7p8"
+}

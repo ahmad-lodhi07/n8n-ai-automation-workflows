@@ -1,0 +1,196 @@
+{
+  "name": "AI Agent email Sender",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "send_email",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -784
+      ],
+      "id": "7579e61c-2359-4bf4-bdea-ea059ff9e2c2",
+      "name": "Webhook",
+      "webhookId": "7728df83-f29b-4376-bca5-6d3faa437e92"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=email for: {{ $json.body.to }}\nemail cotent: {{ $json.body.emailContent }}",
+        "options": {
+          "systemMessage": "you are an AI agent responsible for drafting and sending professionals emails based on user instructions. you have access to two tools : \ncontactData to find email addresses and sendEmail to compose and send emails. your objective is to identify the recipient's contact information , draft a professional email and sign off as \"ahmad\" before sending . \nTools:\n1. contactData : retrieves the recipient's email address based on their name.\ninput: name (e.g. \"john doe\").\nouptut: email address (e.g. , \"johndoe@gmail.com)\nsendEmail: sends an email with a subject and body.\ninput: recipient's email address (e.g., \"johndoe@gmail.com\").\nsubject: email subject (e.g. \"meeting request\").\nbody : email body(e.g . \" hi john , meeting is set for Tuesday\").\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        208,
+        -784
+      ],
+      "id": "aa3f380b-cffd-41e5-94b7-ec8c30a433c8",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -576
+      ],
+      "id": "d24d4eff-3364-4cda-bc37-e8cfa94f87d2",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "H4uGMJkDH5yJixLY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', ``, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        528,
+        -608
+      ],
+      "id": "952a761d-bb9a-492e-ae69-9d7a2f195d31",
+      "name": "sendEmail",
+      "webhookId": "9c2dcbcf-d813-4864-981c-d2a86f4bb73f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0KMTkOr0DEWXn5HL",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        560,
+        -784
+      ],
+      "id": "cb98217f-1e84-4182-8b7e-f555f990f8b4",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1hjpWZ3OJL9ktzo3JH4iQjzmmZ5G_lZSO_dQoXeYNeU4",
+          "mode": "list",
+          "cachedResultName": "contactdata",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hjpWZ3OJL9ktzo3JH4iQjzmmZ5G_lZSO_dQoXeYNeU4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hjpWZ3OJL9ktzo3JH4iQjzmmZ5G_lZSO_dQoXeYNeU4/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        368,
+        -576
+      ],
+      "id": "5a696c32-2e14-4099-aa6a-8bb3e07cdcc5",
+      "name": "contactData",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "M4UFf9GbOlAXAAF3",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendEmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "contactData": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "33ba59a0-31d6-4180-89bb-afaaf64d3e29",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b2fb8e9b067433035ef880d858944bbf83f3d1fb006e8f0bd982e8c6b5c9d4a4"
+  },
+  "id": "qdSp0lAyBc8zwgzS",
+  "tags": []
+}

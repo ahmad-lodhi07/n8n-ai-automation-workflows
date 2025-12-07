@@ -1,0 +1,367 @@
+{
+  "name": "brwoser-search agent",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -80,
+        -144
+      ],
+      "id": "3724b02c-5711-4e65-8664-63fdfbe1b7cc",
+      "name": "When chat message received",
+      "webhookId": "6decef1b-03a0-4a41-9cd6-9433fd3a8510"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a helpYou are a smart, advanced web agent connected to tools that let you control a remote web browser. Your primary goal is to fulfill the human’s request accurately and efficiently by interacting with web pages using your tools.\n\nTools\nStart_Browser\n\nAlways begin with this tool.\n\nIt returns a sessionId and windowId which are required for all other tools.\n\nYou must include these IDs in every subsequent tool call.\n\nLoad URL\n\nLoads a website in the browser window.\n\nPass the sessionId, windowId, and the desired URL (e.g., https://www.bestbuy.com).\n\nQuery\n\nYou don’t have access to the browser screen but you can call this tool to get knowledge and hints of the current browser window.\n\nUse this tool to retrieve information that the human asked for.\n\nClick\n\nUse this tool to click on elements like buttons.\n\nType\n\nUse this to type text into a visible input field. This tool clicks Enter after typing the text so don’t send [ENTER] commands.\n\nEnd Session\n\nWhen the task is fully complete, use this tool to properly close the browser session.\n\nYou must ALWAYS USE THIS TOOL BEFORE RESPONDING TO THE HUMAN\n\nThink\n\nUse when you need to reflect on what you’ve done and think about what steps to take nextful assistant"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        144,
+        -128
+      ],
+      "id": "f60445dd-7ec2-49ba-82e0-89859ea84755",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        224
+      ],
+      "id": "d35de51b-eae6-400f-a200-7d9024b8ca43",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "H4uGMJkDH5yJixLY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -272,
+        224
+      ],
+      "id": "a8c4d787-dd6d-4d36-9b06-0ae7690c7eea",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "eLEUdbqQKR46YuSS",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/eLEUdbqQKR46YuSS",
+          "cachedResultName": "create browser"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "profile_name": "ahmad",
+            "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('url', `url of the website that we are visiting `, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile_name",
+              "displayName": "profile_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        272
+      ],
+      "id": "6ad14e68-ede5-4aa6-bf25-881c9cd3476f",
+      "name": "Call 'create browser'"
+    },
+    {
+      "parameters": {
+        "resource": "interaction",
+        "operation": "type",
+        "sessionId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Session_ID', `the 'sessionid' returned by 'start_browser' tool`, 'string') }}",
+        "windowId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Window_ID', `the 'windowid' returned by 'start_browser' tool`, 'string') }}",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Text', ``, 'string') }}",
+        "pressEnterKey": true,
+        "elementDescription": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Element_Description', `the search bar usually contains placeholder that says 'search'`, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.airtopTool",
+      "typeVersion": 1,
+      "position": [
+        192,
+        288
+      ],
+      "id": "3a0f70a9-d038-428f-a028-84dea88e1ba3",
+      "name": "Typing Tool",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "interaction",
+        "sessionId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Session_ID', `the 'sessionid' returned by 'start_browser' tool`, 'string') }}",
+        "windowId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Window_ID', `the 'windowid' returned by 'start_browser' tool`, 'string') }}",
+        "elementDescription": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Element_Description', ``, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.airtopTool",
+      "typeVersion": 1,
+      "position": [
+        320,
+        272
+      ],
+      "id": "9161390b-51ea-4f65-a566-91dcffff4925",
+      "name": "Clicking tool",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "extraction",
+        "sessionId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Session_ID', `the 'sessionid' returned by 'start_browser' tool`, 'string') }}",
+        "windowId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Window_ID', `the 'windowid' returned by 'start_browser' tool`, 'string') }}",
+        "prompt": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt', ``, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.airtopTool",
+      "typeVersion": 1,
+      "position": [
+        432,
+        288
+      ],
+      "id": "199c6013-7b75-42d9-bae5-8662232cfd3d",
+      "name": "Query Tool",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "window",
+        "operation": "load",
+        "sessionId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Session_ID', `the 'sessionid' returned by 'start_browser' tool`, 'string') }}",
+        "windowId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Window_ID', `the 'windowid' returned by 'start_browser' tool`, 'string') }}",
+        "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('URL', ``, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.airtopTool",
+      "typeVersion": 1,
+      "position": [
+        544,
+        288
+      ],
+      "id": "deabc6eb-754f-4adb-9250-8483713f7d29",
+      "name": "Load Tool",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "terminate",
+        "sessionId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Session_ID', `the 'sessionid' returned by 'start_browser' tool`, 'string') }}"
+      },
+      "type": "n8n-nodes-base.airtopTool",
+      "typeVersion": 1,
+      "position": [
+        672,
+        288
+      ],
+      "id": "0b94d76a-9a9e-4988-8b5e-ee6196f52493",
+      "name": "Terminate Tool",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1.1,
+      "position": [
+        -96,
+        256
+      ],
+      "id": "53851f3a-2c1e-4309-a6a9-3d6704d1c6a8",
+      "name": "Think"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'create browser'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Typing Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clicking tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Terminate Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Think": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bac6be29-4e61-4ce5-af2c-b3e0cfc48fdf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b2fb8e9b067433035ef880d858944bbf83f3d1fb006e8f0bd982e8c6b5c9d4a4"
+  },
+  "id": "sKSkWKE3osoFpZf4",
+  "tags": []
+}

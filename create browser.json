@@ -1,0 +1,104 @@
+{
+  "name": "create browser",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "url"
+            },
+            {
+              "name": "profile_name"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "396bd3bd-67a8-400b-9461-58deb0cda036",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "profileName": "ahmad",
+        "saveProfileOnTermination": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.airtop",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "303c1e3b-80e6-4a77-8141-59a4e506d1cc",
+      "name": "Create a session",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "window",
+        "getLiveView": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.airtop",
+      "typeVersion": 1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "a7913b35-dc6e-41d3-b5c9-080e1eb018e3",
+      "name": "Create a window",
+      "credentials": {
+        "airtopApi": {
+          "id": "zISk85TXwqd1tNyC",
+          "name": "Airtop account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Create a session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a session": {
+      "main": [
+        [
+          {
+            "node": "Create a window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d6388c6f-c317-4513-97bd-24cb42ebc313",
+  "meta": {
+    "instanceId": "b2fb8e9b067433035ef880d858944bbf83f3d1fb006e8f0bd982e8c6b5c9d4a4"
+  },
+  "id": "eLEUdbqQKR46YuSS",
+  "tags": []
+}

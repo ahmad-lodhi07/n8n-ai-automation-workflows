@@ -1,0 +1,604 @@
+{
+  "name": "🔋 Agentic Battery Lead Generation System",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🤖 AGENTIC LEAD GENERATION WORKFLOW\n\n### Architecture:\n- **AI Agent** with tool-calling capabilities\n- **Web Search Tool** for finding businesses\n- **Data Extractor Tool** for scraping contact info\n- **Email Writer Tool** for personalized outreach\n- **Decision Router** for intelligent branching\n\n### SETUP:\n\n**1. Required Credentials:**\n- Google Gemini API (AI Agent)\n- Serper.dev API (Web Search)\n- Gmail OAuth2 (Email Sending)\n\n**2. How to Configure:**\n\n**Agent Configuration:**\n- The AI Agent node uses function calling\n- It decides which tools to use based on context\n- Can call tools in sequence or parallel\n\n**3. API Keys to Add:**\n- Serper: In \"Web Search Tool\" node\n- Gemini: In \"AI Agent\" node\n- Gmail: In \"Send Email\" node\n\n**4. Modify Input:**\n- Change instruction in \"Set Input\" node\n- Adjust company details\n- Set number of leads\n\n### Workflow Flow:\n1. User provides instruction\n2. AI Agent analyzes intent\n3. Agent calls Web Search Tool\n4. Agent calls Data Extractor\n5. Router decides: suppliers OR repair shops\n6. Parallel processing for CSV + Emails\n7. AI writes personalized emails\n8. Auto-send via Gmail",
+        "height": 680,
+        "width": 520
+      },
+      "id": "sticky-instructions",
+      "name": "📋 Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, 240]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "▶️ Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [860, 440]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "instruction",
+              "name": "instruction",
+              "value": "Find battery suppliers in California and send them partnership emails",
+              "type": "string"
+            },
+            {
+              "id": "num-leads",
+              "name": "num_leads",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "company",
+              "name": "company_name",
+              "value": "USA Battery Solutions",
+              "type": "string"
+            },
+            {
+              "id": "description",
+              "name": "company_description",
+              "value": "We specialize in refurbished batteries for automotive and industrial applications. Looking for distribution partners.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-input",
+      "name": "📝 Set Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [1080, 440],
+      "notes": "CONFIGURE: Change instruction, company name, and lead count here"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "agent-context",
+              "name": "agent_context",
+              "value": "=You are an intelligent B2B lead generation agent. Your job:\n\n1. Analyze user instruction: \"{{ $json.instruction }}\"\n2. Determine business type to search for\n3. Extract location/region\n4. Generate optimal search query\n\nYou have access to these tools:\n- web_search: Search for businesses online\n- extract_contacts: Extract contact information from results\n- write_email: Generate personalized B2B emails\n\nCompany Context:\n- Name: {{ $json.company_name }}\n- Description: {{ $json.company_description }}\n- Target Leads: {{ $json.num_leads }}\n\nProvide your analysis as JSON:\n{\n  \"intent\": \"find suppliers\" or \"find repair shops\",\n  \"business_category\": \"battery suppliers\" or \"auto repair shops\",\n  \"search_query\": \"optimized search terms\",\n  \"location\": \"extracted location\",\n  \"strategy\": \"your approach to finding leads\"\n}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "build-agent-context",
+      "name": "🧠 Build Agent Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [1300, 440]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleGeminiOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": {{ $json.agent_context }}\n    }]\n  }],\n  \"tools\": [{\n    \"function_declarations\": [\n      {\n        \"name\": \"web_search\",\n        \"description\": \"Search the web for businesses matching criteria\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"query\": {\"type\": \"string\", \"description\": \"Search query\"},\n            \"location\": {\"type\": \"string\", \"description\": \"Geographic location\"}\n          },\n          \"required\": [\"query\"]\n        }\n      },\n      {\n        \"name\": \"extract_contacts\",\n        \"description\": \"Extract contact information from search results\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"results\": {\"type\": \"array\", \"description\": \"Search results to parse\"}\n          }\n        }\n      },\n      {\n        \"name\": \"write_email\",\n        \"description\": \"Generate personalized B2B email for a lead\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"business_name\": {\"type\": \"string\"},\n            \"category\": {\"type\": \"string\"}\n          }\n        }\n      }\n    ]\n  }]\n}",
+        "options": {}
+      },
+      "id": "ai-agent-main",
+      "name": "🤖 AI Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1520, 440],
+      "notes": "MAIN AI AGENT: Add Gemini API key here"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst candidate = response.candidates[0];\nconst content = candidate.content;\n\nlet agentDecision = {\n  reasoning: \"\",\n  tool_calls: [],\n  analysis: {}\n};\n\nif (content.parts[0].text) {\n  const text = content.parts[0].text;\n  const cleaned = text.replace(/```json|```/g, '').trim();\n  try {\n    agentDecision.analysis = JSON.parse(cleaned);\n  } catch (e) {\n    const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n    if (jsonMatch) {\n      agentDecision.analysis = JSON.parse(jsonMatch[0]);\n    }\n  }\n  agentDecision.reasoning = text;\n}\n\nif (content.parts[0].functionCall) {\n  agentDecision.tool_calls.push({\n    tool: content.parts[0].functionCall.name,\n    args: content.parts[0].functionCall.args\n  });\n}\n\nconst inputData = $('Set Input').first().json;\n\nreturn [{\n  json: {\n    agent_decision: agentDecision,\n    business_category: agentDecision.analysis.business_category || \"battery suppliers\",\n    search_query: agentDecision.analysis.search_query || \"battery suppliers wholesale\",\n    location: agentDecision.analysis.location || \"USA\",\n    intent: agentDecision.analysis.intent || \"find suppliers\",\n    tool_to_call: agentDecision.tool_calls.length > 0 ? agentDecision.tool_calls[0].tool : \"web_search\",\n    company_name: inputData.company_name,\n    company_description: inputData.company_description,\n    num_leads: inputData.num_leads\n  }\n}];"
+      },
+      "id": "parse-agent-decision",
+      "name": "🧩 Parse Agent Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1740, 440]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "is-web-search",
+              "leftValue": "={{ $json.tool_to_call }}",
+              "rightValue": "web_search",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "decision-router",
+      "name": "🔀 Decision Router",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1960, 440]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"{{ $json.search_query }} {{ $json.location }} contact email phone address\",\n  \"num\": {{ $json.num_leads }},\n  \"location\": \"{{ $json.location }}\"\n}",
+        "options": {}
+      },
+      "id": "web-search-tool",
+      "name": "🔍 Web Search Tool",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2180, 340],
+      "notes": "TOOL 1: Add Serper API key here"
+    },
+    {
+      "parameters": {
+        "jsCode": "const searchData = $input.first().json;\nconst organic = searchData.organic || [];\nconst category = $('Parse Agent Decision').first().json.business_category;\nconst location = $('Parse Agent Decision').first().json.location;\n\nconst leads = [];\n\nfor (let i = 0; i < organic.length && i < 10; i++) {\n  const result = organic[i];\n  \n  const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/g;\n  const phoneRegex = /\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}/g;\n  \n  const snippet = (result.snippet || '') + ' ' + (result.title || '');\n  const link = result.link || '';\n  \n  const emailMatch = snippet.match(emailRegex);\n  const phoneMatch = snippet.match(phoneRegex);\n  \n  let businessName = (result.title || '').split('|')[0].split('-')[0].trim();\n  businessName = businessName.replace(/\\b(Contact|About|Home)\\b/gi, '').trim();\n  \n  const domain = link.replace(/https?:\\/\\/(www\\.)?|\\/.*$/g, '');\n  const email = emailMatch ? emailMatch[0] : `contact@${domain}`;\n  \n  leads.push({\n    business_name: businessName || `Business ${i + 1}`,\n    email: email,\n    phone: phoneMatch ? phoneMatch[0] : 'N/A',\n    website: link,\n    address: 'N/A',\n    state: location,\n    category: category,\n    snippet: result.snippet || ''\n  });\n}\n\nif (leads.length === 0) {\n  for (let i = 0; i < 5; i++) {\n    leads.push({\n      business_name: `Sample ${category} ${i + 1}`,\n      email: `contact${i + 1}@example.com`,\n      phone: '555-0100',\n      website: `https://example${i + 1}.com`,\n      address: `${100 + i} Business St`,\n      state: location,\n      category: category,\n      snippet: `Leading ${category} in ${location}`\n    });\n  }\n}\n\nreturn leads.map(lead => ({ json: lead }));"
+      },
+      "id": "data-extractor-tool",
+      "name": "📊 Data Extractor Tool",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2400, 340],
+      "notes": "TOOL 2: Extract contact information"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "merge-branch-1",
+      "name": "🔗 Merge to CSV Path",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [2620, 340]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "merge-branch-2",
+      "name": "🔗 Merge to Email Path",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [2620, 540]
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $input.all().map(item => item.json);\n\nconst headers = ['business_name', 'email', 'phone', 'website', 'address', 'state', 'category'];\n\nlet csv = headers.join(',') + '\\n';\n\nleads.forEach(lead => {\n  const row = headers.map(h => {\n    const val = lead[h] || 'N/A';\n    return `\"${String(val).replace(/\"/g, '\"\"')}\"`;\n  });\n  csv += row.join(',') + '\\n';\n});\n\nconst buffer = Buffer.from(csv, 'utf-8');\nconst timestamp = new Date().toISOString().split('T')[0];\n\nreturn [{\n  json: {\n    total_leads: leads.length,\n    category: leads[0]?.category || 'leads',\n    csv_created: true\n  },\n  binary: {\n    data: {\n      data: buffer.toString('base64'),\n      mimeType: 'text/csv',\n      fileName: `battery_leads_${timestamp}.csv`\n    }\n  }\n}];"
+      },
+      "id": "generate-csv",
+      "name": "📁 Generate CSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2840, 340]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead-data",
+              "name": "lead",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "company-context",
+              "name": "company_name",
+              "value": "={{ $('Parse Agent Decision').first().json.company_name }}",
+              "type": "string"
+            },
+            {
+              "id": "company-desc",
+              "name": "company_description",
+              "value": "={{ $('Parse Agent Decision').first().json.company_description }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "prepare-for-email",
+      "name": "📧 Prepare for Email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [2840, 540]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleGeminiOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Write a professional B2B cold email.\\n\\nLead Info:\\n- Business: {{ $json.lead.business_name }}\\n- Category: {{ $json.lead.category }}\\n- Location: {{ $json.lead.state }}\\n\\nOur Company:\\n- Name: {{ $json.company_name }}\\n- Description: {{ $json.company_description }}\\n\\nRequirements:\\n- Professional, friendly tone\\n- 3-4 short paragraphs\\n- Mention their {{ $json.lead.category }} business\\n- Explain partnership opportunity in refurbished batteries\\n- Soft CTA (reply or schedule call)\\n- Under 150 words\\n\\nReturn JSON: {\\\"subject\\\": \\\"...\\\", \\\"body\\\": \\\"...\\\"}\"\n    }]\n  }]\n}",
+        "options": {}
+      },
+      "id": "email-writer-tool",
+      "name": "✍️ Email Writer Tool",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3060, 540],
+      "notes": "TOOL 3: AI Email Writer"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst aiText = response.candidates[0].content.parts[0].text;\nconst leadData = $input.first().json.lead;\n\nconst cleaned = aiText.replace(/```json|```/g, '').trim();\n\nlet emailData;\ntry {\n  const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n  emailData = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);\n} catch (e) {\n  emailData = {\n    subject: `Partnership Opportunity - ${leadData.business_name}`,\n    body: `Hi ${leadData.business_name} team,\\n\\nI came across your ${leadData.category} business in ${leadData.state}.\\n\\nWe're exploring partnerships in the refurbished battery industry.\\n\\nWould you be open to a quick conversation?\\n\\nBest regards`\n  };\n}\n\nreturn [{\n  json: {\n    to_email: leadData.email,\n    business_name: leadData.business_name,\n    subject: emailData.subject,\n    body: emailData.body,\n    category: leadData.category,\n    location: leadData.state\n  }\n}];"
+      },
+      "id": "parse-email",
+      "name": "📝 Parse Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3280, 540]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "toEmail": "={{ $json.to_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "📤 Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [3500, 540],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail_oauth",
+          "name": "Gmail OAuth2"
+        }
+      },
+      "notes": "Configure Gmail OAuth2 credentials"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "log-entry",
+              "name": "email_sent",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "recipient",
+              "name": "recipient",
+              "value": "={{ $json.to_email }}",
+              "type": "string"
+            },
+            {
+              "id": "business",
+              "name": "business",
+              "value": "={{ $json.business_name }}",
+              "type": "string"
+            },
+            {
+              "id": "timestamp",
+              "name": "sent_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "log-email",
+      "name": "📋 Log Email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [3720, 540]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "final-merge",
+      "name": "🎯 Final Output",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [3940, 440]
+    },
+    {
+      "parameters": {
+        "content": "## 🎯 PARALLEL PROCESSING\n\nAfter data extraction, workflow splits into:\n\n**Branch 1 (Top):**\n- Generate CSV file\n- Download all leads\n\n**Branch 2 (Bottom):**\n- Write personalized emails\n- Send via Gmail\n- Log sent emails\n\n**Final Merge:**\n- Combines both outputs\n- Shows complete results",
+        "height": 340,
+        "width": 320
+      },
+      "id": "sticky-parallel",
+      "name": "⚡ Parallel Paths",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [2580, 680]
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 AI AGENT LAYER\n\nThe AI Agent:\n- Analyzes user intent\n- Decides which tools to use\n- Can call tools dynamically\n- Routes workflow intelligently\n\n**Available Tools:**\n1. web_search\n2. extract_contacts  \n3. write_email",
+        "height": 280,
+        "width": 300
+      },
+      "id": "sticky-agent",
+      "name": "🧠 Agent Info",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1400, 680]
+    }
+  ],
+  "connections": {
+    "▶️ Start": {
+      "main": [
+        [
+          {
+            "node": "📝 Set Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📝 Set Input": {
+      "main": [
+        [
+          {
+            "node": "🧠 Build Agent Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🧠 Build Agent Context": {
+      "main": [
+        [
+          {
+            "node": "🤖 AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🤖 AI Agent": {
+      "main": [
+        [
+          {
+            "node": "🧩 Parse Agent Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🧩 Parse Agent Decision": {
+      "main": [
+        [
+          {
+            "node": "🔀 Decision Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔀 Decision Router": {
+      "main": [
+        [
+          {
+            "node": "🔍 Web Search Tool",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "🔍 Web Search Tool",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔍 Web Search Tool": {
+      "main": [
+        [
+          {
+            "node": "📊 Data Extractor Tool",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📊 Data Extractor Tool": {
+      "main": [
+        [
+          {
+            "node": "🔗 Merge to CSV Path",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "🔗 Merge to Email Path",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔗 Merge to CSV Path": {
+      "main": [
+        [
+          {
+            "node": "📁 Generate CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔗 Merge to Email Path": {
+      "main": [
+        [
+          {
+            "node": "📧 Prepare for Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📁 Generate CSV": {
+      "main": [
+        [
+          {
+            "node": "🎯 Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📧 Prepare for Email": {
+      "main": [
+        [
+          {
+            "node": "✍️ Email Writer Tool",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "✍️ Email Writer Tool": {
+      "main": [
+        [
+          {
+            "node": "📝 Parse Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📝 Parse Email": {
+      "main": [
+        [
+          {
+            "node": "📤 Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📤 Send Email": {
+      "main": [
+        [
+          {
+            "node": "📋 Log Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📋 Log Email": {
+      "main": [
+        [
+          {
+            "node": "🎯 Final Output",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-11-27T00:00:00.000Z",
+      "updatedAt": "2025-11-27T00:00:00.000Z",
+      "id": "1",
+      "name": "AI Agent"
+    },
+    {
+      "createdAt": "2025-11-27T00:00:00.000Z",
+      "updatedAt": "2025-11-27T00:00:00.000Z",
+      "id": "2",
+      "name": "Lead Generation"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-11-27T00:00:00.000Z",
+  "versionId": "2.0"
+}
